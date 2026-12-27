@@ -38,6 +38,7 @@ def configure(scene, samples):
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.08
+    scene.cycles.texture_limit_render = "1024"
     scene.cycles.max_bounces = 4
     scene.cycles.diffuse_bounces = 2
     scene.cycles.glossy_bounces = 2

@@ -85,6 +85,8 @@ def make_voice(d):
 
 
 def cmd_voice(a):
+    if os.name == "nt" and os.environ.get("TOWN_VOICE_PROVIDER", "local") == "local":
+        os.environ["TOWN_LOCAL_TIMINGS"] = "1"
     d = clip_dir(a.name)
     if not os.path.exists(os.path.join(d, "script.txt")):
         sys.exit("no script.txt in %s yet: run  python make_video.py new %s --script your_script.txt" % (d, a.name))
@@ -198,6 +200,17 @@ def cmd_check(a):
 
 
 def _render(a, extra):
+    import importlib.util
+    import shutil
+    if "--only-post" not in extra:
+        import settings
+        settings.blender_exe()
+    missing = [x for x in ("ffmpeg", "ffprobe") if not shutil.which(x)]
+    missing += [x for x in ("numpy", "scipy", "PIL", "cv2", "soundfile")
+                if importlib.util.find_spec(x) is None]
+    if missing:
+        sys.exit("Missing dependencies: %s. Install FFmpeg on PATH and run "
+                 "python -m pip install -r requirements.txt" % ", ".join(missing))
     # Each Blender process holds a scene in memory.
     if "--jobs" in extra:
         extra[extra.index("--jobs") + 1] = "1"
