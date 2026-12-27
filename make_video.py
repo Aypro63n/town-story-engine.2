@@ -10,7 +10,7 @@
                                                                 (incl. extras/creatures), hook motion, cut rate,
                                                                 camera (back of head, blocked, tiny, edge, inside)
     python make_video.py preview <name>                         540x960 render + contact sheets (fast)
-    python make_video.py final <name>                           1080x1920 final -> bounce/clips/<name>/out.mp4
+    python make_video.py final <name>                           720x1280 final -> bounce/clips/<name>/out.mp4
     python make_video.py cast                                   list the characters you can use
     python make_video.py demo [--final]                         make the built-in test video (checks everything works)
     python make_video.py post <name>                            redo grade / captions / sound mix only
@@ -243,7 +243,7 @@ def cmd_demo(a):
     print("3/3 drawing the video (about 1-5 minutes)...")
     if a.final:
         samples = "8" if os.environ.get("TOWN_CPU_PROFILE") == "baseline" else "6"
-        _render(a, ["--res", "1080x1920", "--samples", samples, "--quality", "final", "--jobs", a.jobs])
+        _render(a, ["--res", "720x1280", "--samples", samples, "--quality", "final", "--jobs", a.jobs])
     else:
         _render(a, ["--res", "360x640", "--samples", "4", "--jobs", a.jobs])
     print()
@@ -273,7 +273,7 @@ def main():
     ap.add_argument("--target", type=float, default=89.0)
     ap.add_argument("--jobs", default=None)
     ap.add_argument("--redo", action="store_true", help="voice: make a new voice even if one exists")
-    ap.add_argument("--final", action="store_true", help="demo: full quality 1080x1920")
+    ap.add_argument("--final", action="store_true", help="demo: full quality 720x1280")
     a = ap.parse_args()
     if a.cmd == "cast":
         return cmd_cast()
@@ -294,7 +294,7 @@ def main():
         subprocess.run([sys.executable, os.path.join(B, "tools", "frame_qc.py"), clip_dir(a.name)])
     elif a.cmd == "final":
         samples = "8" if os.environ.get("TOWN_CPU_PROFILE") == "baseline" else "6"
-        _render(a, ["--res", "1080x1920", "--samples", samples, "--quality", "final", "--jobs", a.jobs])
+        _render(a, ["--res", "720x1280", "--samples", samples, "--quality", "final", "--jobs", a.jobs])
     elif a.cmd == "dub":
         cmd_dub(a)
     elif a.cmd == "post":

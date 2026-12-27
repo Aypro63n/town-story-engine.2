@@ -13,7 +13,7 @@ python make_video.py final bell_story --jobs 1
 ```
 
 The first command creates a new clip and renders a 360x640 preview. The second
-renders 1080x1920 to `bounce/clips/bell_story/out.mp4`. Final CPU rendering
+renders 720x1280 to `bounce/clips/bell_story/out.mp4`. Final CPU rendering
 can take many hours. Keep the laptop plugged in and allow sufficient disk space
 for intermediate PNGs. Use a different name for each new story.
 

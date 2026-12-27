@@ -51,3 +51,5 @@ Use `TOWN_CPU_PROFILE=baseline` for the previous bounce limits and
 eight-sample final preset. The balanced default uses six samples.
 Explicit `--samples` values on the runner remain honored.
 The render uses a single Blender process by default.
+
+Future final renders default to 720x1280 vertical. The measurements above remain 1080x1920 historical benchmarks.
