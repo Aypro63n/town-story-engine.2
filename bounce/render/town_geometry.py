@@ -59,6 +59,7 @@ def decorate_rig(rig, name, index=0):
         center = (lo + hi) / 2
         mat = cloth if part in ("Torso", "Left Arm", "Right Arm") else dark
         replacement = box(part + "_shell", ob, center, size, mat, min(size) * 0.035)
+        ob["town_shell_source"] = True
         ob.hide_render = True
     bounds = [Vector(v) for v in torso.bound_box]
     lo = Vector(tuple(min(v[i] for v in bounds) for i in range(3)))

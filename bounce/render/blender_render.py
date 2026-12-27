@@ -4,7 +4,7 @@
             [--frames a-b] [--blur 0.5] [--dof 0] [--quality auto|preview|final] [--look day|night|interior]
 
 Uses the project's R6 avatars (assets/avatars/<name>, real Roblox meshes) through blender/rbx_import.py.
-EEVEE, Standard view transform, Roblox "Future"-like look (render/sets.py LOOKS): sun with a 2 deg penumbra,
+Cycles CPU, Standard view transform, Roblox "Future"-like look (render/sets.py LOOKS): sun with a 2 deg penumbra,
 blue-violet ambient, compositor bloom + saturation/contrast grade, distance haze, auto depth of field.
 
 --dof   0 (default) = automatic from the look: background blur by shot size (framed height at the camera
@@ -57,7 +57,7 @@ LOOK = bsets.look_for(SET_NAME, opt("--look", None) or data.get("look"))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-scene.render.engine = "BLENDER_EEVEE"
+scene.render.engine = "CYCLES"
 scene.render.resolution_x, scene.render.resolution_y = RES
 scene.render.resolution_percentage = 100
 scene.render.fps = data["fps"]
@@ -65,31 +65,15 @@ scene.frame_start, scene.frame_end = 1, len(frames)
 if FR:
     a, b = FR.split("-")
     scene.frame_start, scene.frame_end = int(a), int(b)
-ee = scene.eevee
-ee.taa_render_samples = SAMPLES
+from cpu_render import configure
+configure(scene, SAMPLES)
 final = QUALITY == "final"
-for attr, val in (("use_shadows", True), ("use_raytracing", final), ("shadow_ray_count", 3 if final else 1),
-                  ("shadow_step_count", 12 if final else 6), ("use_fast_gi", True),
-                  ("fast_gi_distance", 6.0), ("shadow_resolution_scale", 1.0 if final else 0.5),
-                  ("bokeh_max_size", 60.0), ("gi_diffuse_bounces", 2)):
-    try:
-        setattr(ee, attr, val)
-    except Exception:
-        pass
-try:
-    ee.ray_tracing_options.resolution_scale = "2"
-except Exception:
-    pass
 scene.view_settings.view_transform = "Standard"
 scene.view_settings.look = "None"
 scene.view_settings.exposure = 0.0
 scene.render.use_motion_blur = BLUR > 0
 if BLUR > 0:
     scene.render.motion_blur_shutter = BLUR
-    try:
-        ee.motion_blur_steps = 2
-    except Exception:
-        pass
 scene.render.image_settings.file_format = "PNG"
 try:
     bpy.context.preferences.system.anisotropic_filter = "FILTER_16"   # keeps the stud grid crisp to the horizon
@@ -424,16 +408,12 @@ def face_image(fname):
 
 
 def build_compositor(lk):
-    """Exposure -> bloom (glare) -> to sRGB -> saturation, contrast, lift -> back to linear.
-    Grading in display space matches Roblox ColorCorrection (contrast pivots on mid grey)."""
-    ng = bpy.data.node_groups.new("bounce_comp", "CompositorNodeTree")
-    try:
-        ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
-    except Exception:
-        pass
-    N, L = ng.nodes, ng.links.new
-    rl = N.new("CompositorNodeRLayers")
-    cur = rl.outputs["Image"]
+    """Blender 4.x scene compositor for CPU and EEVEE renders."""
+    scene.use_nodes = True
+    nt = scene.node_tree
+    nt.nodes.clear()
+    N, L = nt.nodes, nt.links.new
+    cur = N.new("CompositorNodeRLayers").outputs["Image"]
     if lk.get("exposure"):
         ex = N.new("CompositorNodeExposure")
         ex.inputs["Exposure"].default_value = lk["exposure"]
@@ -441,50 +421,19 @@ def build_compositor(lk):
         cur = ex.outputs["Image"]
     if lk.get("bloom"):
         g = N.new("CompositorNodeGlare")
-        g.inputs["Type"].default_value = "Bloom"
-        try:
-            g.inputs["Quality"].default_value = "High" if final else "Medium"
-        except Exception:
-            pass
-        g.inputs["Threshold"].default_value = lk.get("bloom_threshold", 0.9)
-        g.inputs["Smoothness"].default_value = 0.25
-        g.inputs["Strength"].default_value = lk["bloom"]
-        g.inputs["Size"].default_value = lk.get("bloom_size", 0.55)
+        g.glare_type = "FOG_GLOW"
+        g.quality = "MEDIUM"
+        g.threshold = lk.get("bloom_threshold", 0.9)
+        g.mix = -0.8
         L(cur, g.inputs["Image"])
         cur = g.outputs["Image"]
-    to = N.new("CompositorNodeConvertColorSpace")
-    to.from_color_space, to.to_color_space = "Linear Rec.709", "sRGB"
-    L(cur, to.inputs["Image"])
-    cur = to.outputs["Image"]
-    if abs(lk.get("sat", 1.0) - 1.0) > 1e-3:
-        hs = N.new("CompositorNodeHueSat")
-        hs.inputs["Saturation"].default_value = lk["sat"]
-        L(cur, hs.inputs["Image"])
-        cur = hs.outputs["Image"]
-    if abs(lk.get("contrast", 0.0)) > 1e-3:
-        bc = N.new("CompositorNodeBrightContrast")
-        bc.inputs["Contrast"].default_value = 100.0 * lk["contrast"]
-        L(cur, bc.inputs["Image"])
-        cur = bc.outputs["Image"]
-    lift = lk.get("lift") or (0, 0, 0)
-    if any(abs(v) > 1e-4 for v in lift):
-        mx = N.new("ShaderNodeMix")
-        mx.data_type = "RGBA"
-        mx.blend_type = "ADD"
-        mx.inputs[0].default_value = 1.0
-        L(cur, mx.inputs[6])
-        mx.inputs[7].default_value = (lift[0], lift[1], lift[2], 1.0)
-        cur = mx.outputs[2]
-    back = N.new("CompositorNodeConvertColorSpace")
-    back.from_color_space, back.to_color_space = "sRGB", "Linear Rec.709"
-    L(cur, back.inputs["Image"])
-    out = N.new("NodeGroupOutput")
-    L(back.outputs["Image"], out.inputs[0])
-    scene.compositing_node_group = ng
-    try:
-        scene.render.use_compositing = True
-    except Exception:
-        pass
+    hs = N.new("CompositorNodeHueSat")
+    hs.inputs["Saturation"].default_value = lk.get("sat", 1.0)
+    L(cur, hs.inputs["Image"])
+    cur = hs.outputs["Image"]
+    out = N.new("CompositorNodeComposite")
+    L(cur, out.inputs["Image"])
+    scene.render.use_compositing = True
 
 
 build_compositor(LOOK)
@@ -578,7 +527,7 @@ def _apply_frame(scn, *_):
     for name, st in fr["actors"].items():
         vis = st.get("vis", True)
         for ob in rigs[name]["collection"].objects:
-            ob.hide_render = not vis
+            ob.hide_render = (not vis) or bool(ob.get("town_shell_source", False))
         t_now = (scn.frame_current - 1) / data["fps"]
         for objs, t0, t1 in HELD.get(name, []):
             show = vis and t0 <= t_now <= t1
