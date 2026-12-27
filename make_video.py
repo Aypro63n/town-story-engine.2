@@ -242,7 +242,8 @@ def cmd_demo(a):
     cmd_check(a)
     print("3/3 drawing the video (about 1-5 minutes)...")
     if a.final:
-        _render(a, ["--res", "1080x1920", "--samples", "8", "--quality", "final", "--jobs", a.jobs])
+        samples = "8" if os.environ.get("TOWN_CPU_PROFILE") == "baseline" else "6"
+        _render(a, ["--res", "1080x1920", "--samples", samples, "--quality", "final", "--jobs", a.jobs])
     else:
         _render(a, ["--res", "360x640", "--samples", "4", "--jobs", a.jobs])
     print()
@@ -292,7 +293,8 @@ def main():
         _render(a, ["--res", "360x640", "--samples", "4", "--jobs", a.jobs])
         subprocess.run([sys.executable, os.path.join(B, "tools", "frame_qc.py"), clip_dir(a.name)])
     elif a.cmd == "final":
-        _render(a, ["--res", "1080x1920", "--samples", "8", "--quality", "final", "--jobs", a.jobs])
+        samples = "8" if os.environ.get("TOWN_CPU_PROFILE") == "baseline" else "6"
+        _render(a, ["--res", "1080x1920", "--samples", samples, "--quality", "final", "--jobs", a.jobs])
     elif a.cmd == "dub":
         cmd_dub(a)
     elif a.cmd == "post":

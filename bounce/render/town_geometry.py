@@ -84,18 +84,23 @@ def street_details(scene, set_name):
         return m
     soil = mat("Planter terracotta", (.42,.17,.075,1))
     leaf = mat("Leaves", (.075,.30,.12,1))
-    def cube(name, loc, scale, material):
-        bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
-        o=bpy.context.object
-        o.name=name
-        o.scale=scale
-        o.data.materials.append(material)
+    meshes = {}
+    def instance(kind, name, loc, scale, material):
+        if kind not in meshes:
+            if kind == "cube":
+                bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+            else:
+                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1, location=loc)
+            o = bpy.context.object
+            o.data.materials.append(material)
+            meshes[kind] = o.data
+        else:
+            o = bpy.data.objects.new(name, meshes[kind])
+            scene.collection.objects.link(o)
+            o.location = loc
+        o.name = name
+        o.scale = scale
     for x in (-12, -8, 8, 12):
-        cube("Street planter", (x,-5,.34), (1.3,1.3,.68), soil)
+        instance("cube", "Street planter", (x,-5,.34), (1.3,1.3,.68), soil)
         for dx,dy,h in ((0,0,1.8),(.35,.15,1.35),(-.32,-.2,1.5)):
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1,
-                                                 location=(x+dx,-5+dy,h))
-            o=bpy.context.object
-            o.name="Planter foliage"
-            o.scale=(.55,.55,.85)
-            o.data.materials.append(leaf)
+            instance("ico", "Planter foliage", (x+dx,-5+dy,h), (.55,.55,.85), leaf)
