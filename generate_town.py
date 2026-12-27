@@ -1,6 +1,7 @@
 """Generate a staged town story and run the existing render pipeline."""
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -57,6 +58,7 @@ def main():
         ap.error("Name must contain only letters, numbers, underscores or hyphens")
     if a.jobs < 1 or a.target <= 0:
         ap.error("Jobs and target must be positive")
+    os.environ["TOWN_GEOMETRY"] = "1"
     plan = make_plan(a.hero, a.friend, a.object)
     dest = ROOT / "bounce" / "clips" / a.name
     if dest.exists():

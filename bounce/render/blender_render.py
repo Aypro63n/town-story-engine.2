@@ -1,4 +1,4 @@
-﻿"""Blender side of the bounce engine: renders a baked scene (JSON from core/anim.py Scene.bake) to PNG frames.
+"""Blender side of the bounce engine: renders a baked scene (JSON from core/anim.py Scene.bake) to PNG frames.
 
     blender -b --python bounce/render/blender_render.py -- <bake.json> <outdir> [--res 540x960] [--samples 16]
             [--frames a-b] [--blur 0.5] [--dof 0] [--quality auto|preview|final] [--look day|night|interior]
@@ -111,6 +111,9 @@ cam.rotation_mode = "QUATERNION"
 SET = bsets.build(SET_NAME, scene, LOOK)
 for p in data.get("props", []):
     bsets.prop(p, data["fps"])
+if os.environ.get("TOWN_GEOMETRY") == "1":
+    import town_geometry
+    town_geometry.street_details(scene, SET_NAME)
 bsets.finish(LOOK)
 
 # ------------------------------------------------------------------ actors
@@ -120,6 +123,9 @@ for name, avatar in data["actors"].items():
     adir = cdir if os.path.isdir(cdir) and not os.environ.get("PAINTED") else os.path.join(ROOT, "assets", "avatars", avatar)
     rig = rbx_import.import_avatar(adir, name)
     rig["root"].rotation_mode = "XYZ"
+    if os.environ.get("TOWN_GEOMETRY") == "1":
+        import town_geometry
+        town_geometry.decorate_rig(rig, name, len(rigs))
     rigs[name] = rig
     for ob in rig["collection"].objects:
         if ob.type == "MESH":
